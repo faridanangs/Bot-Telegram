@@ -1,0 +1,134 @@
+import { Telegraf } from 'telegraf';
+import { OpenAI } from 'openai';
+import { GoogleSpreadsheet } from 'google-spreadsheet';
+import { JWT } from 'google-auth-library';
+
+const bot = new Telegraf(process.env.TELEGRAM_BOT_TOKEN);
+
+const ai = new OpenAI({
+  baseURL: "https://api.sambanova.ai/v1",
+  apiKey: process.env.AI_API_KEY,
+});
+
+const SYSTEM_PROMPT = `
+Kamu adalah asisten Jurnal Trading profesional. Tugasmu adalah mengekstrak informasi dari pesan user ke dalam format JSON yang valid. 
+Jangan tambahkan teks apapun selain objek JSON.
+
+Kunci (keys) JSON harus persis seperti ini berdasarkan kolom spreadsheet:
+- "symbol": (Pasangan aset, misal "XAUUSD")
+- "buy_sell": (Hanya isi dengan "BUY" atau "SELL")
+- "lot_size": (Angka ukuran lot, misal "0.01")
+- "rr": (Risk Reward, misal "1:2")
+- "time_frame": (Waktu grafik, misal "1 min")
+- "alasan_trade": (Alasan entry)
+- "win_lose": (Hanya isi dengan "WIN" atau "LOSE")
+- "profit_loss": (Nominal untung/rugi)
+- "trade_note": (Catatan evaluasi trade)
+- "strategi": (Nama strategi)
+- "trend": (Hanya isi dengan "UP TREND" atau "DOWN TREND")
+
+Jika ada informasi yang tidak disebutkan oleh user, isi valuenya dengan string kosong "".
+`;
+
+function bersihkanJSON(teks) {
+  const match = teks.match(/\{[\s\S]*\}/);
+  return match ? match[0] : teks;
+}
+
+bot.on('text', async (ctx) => {
+  try {
+    const pesanUser = ctx.message.text;
+    const loadingMsg = await ctx.reply("🤖 Llama 3.3 sedang memproses jurnal tradingmu...");
+
+    const response = await ai.chat.completions.create({
+      model: "Meta-Llama-3.3-70B-Instruct",
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        { role: "user", content: pesanUser }
+      ],
+      temperature: 0.1,
+    });
+
+    const aiOutput = response.choices[0].message.content;
+    const dataTrade = JSON.parse(bersihkanJSON(aiOutput));
+    
+    let rawKey = process.env.GOOGLE_PRIVATE_KEY || '';
+    const formattedPrivateKey = rawKey.replace(/\\n/g, '\n').replace(/"/g, '')
+
+    const serviceAccountAuth = new JWT({
+      email: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
+      key: formattedPrivateKey,
+      scopes: ['https://www.googleapis.com/auth/spreadsheets'],
+    });
+
+    const doc = new GoogleSpreadsheet(process.env.SPREADSHEET_ID, serviceAccountAuth);
+    await doc.loadInfo(); 
+    const sheet = doc.sheetsByIndex[0];
+
+    await sheet.loadHeaderRow(15);
+
+    // ==========================================
+    // 1. LOGIKA JAM OTOMATIS (Penyesuaian UTC-5 untuk Vercel)
+    // ==========================================
+    // Mengambil waktu saat ini di zona waktu New York (UTC-5)
+    const formatter = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'America/New_York',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    });
+    
+    // Hasilnya: "29/05/2026, 11:00" -> Kita ubah koma menjadi spasi
+    const jamFormat = formatter.format(new Date()).replace(',', ''); 
+
+    // ==========================================
+    // 2. LOGIKA NOMOR URUT OTOMATIS
+    // ==========================================
+    const barisData = await sheet.getRows();
+    const nomorSelanjutnya = barisData.length + 1; 
+
+    // Memasukkan data ke spreadsheet
+    await sheet.addRow({
+      'NO': nomorSelanjutnya,
+      'Tanggal & Jam UTC-5': jamFormat,
+      'Symbol': dataTrade.symbol,
+      'BUY / SELL': dataTrade.buy_sell,
+      'LOT SIZE': dataTrade.lot_size,
+      'RR': dataTrade.rr,
+      'TIME FRAME': dataTrade.time_frame,
+      'ALASAN TRADE': dataTrade.alasan_trade,
+      'WIN / LOSE': dataTrade.win_lose,
+      'PROFIT / LOSS': dataTrade.profit_loss,
+      'TRADE NOTE': dataTrade.trade_note,
+      'STRATEGI': dataTrade.strategi,
+      'TREND': dataTrade.trend
+    });
+
+    await ctx.telegram.editMessageText(
+      ctx.chat.id, 
+      loadingMsg.message_id, 
+      null, 
+      `✅ Jurnal Berhasil Dicatat!\n\nNo: ${nomorSelanjutnya}\nJam: ${jamFormat}\nSymbol: ${dataTrade.symbol}\nPosisi: ${dataTrade.buy_sell}\nHasil: ${dataTrade.win_lose} (${dataTrade.profit_loss})`
+    );
+
+  } catch (error) {
+    console.error("Error Detail:", error);
+    await ctx.reply("❌ Gagal memproses data.");
+  }
+});
+
+// ==========================================
+// 3. FUNGSI HANDLER WAJIB UNTUK VERCEL
+// ==========================================
+export default async function handler(req, res) {
+  if (req.method === 'POST') {
+    try {
+      await bot.handleUpdate(req.body, res);
+      res.status(200).send('OK');
+    } catch (error) {
+      console.error('Error handling update:', error);
+      res.status(500).send('Something went wrong');
+    }
+  } else {
+    res.status(200).send('Bot Jurnal Trading Aktif di Vercel!');
+  }
+}
