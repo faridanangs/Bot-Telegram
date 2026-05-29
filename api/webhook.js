@@ -122,11 +122,27 @@ bot.on('text', async (ctx) => {
 // ==========================================
 // 3. FUNGSI HANDLER WAJIB UNTUK VERCEL
 // ==========================================
+// ==========================================
+// 3. FUNGSI HANDLER WAJIB UNTUK VERCEL (Super Kebal)
+// ==========================================
 export default async function handler(req, res) {
   if (req.method === 'POST') {
     try {
-      await bot.handleUpdate(req.body, res);
-      // Menggunakan cara penulisan Node.js murni (bukan Express)
+      // Node.js murni tidak otomatis mem-parsing JSON, jadi kita tangkap manual
+      let body = req.body;
+      
+      if (!body) {
+        const buffers = [];
+        for await (const chunk of req) {
+          buffers.push(chunk);
+        }
+        // Menggabungkan potongan data dan mengubahnya jadi objek JSON
+        body = JSON.parse(Buffer.concat(buffers).toString());
+      }
+
+      // Serahkan data yang sudah utuh ke bot Telegraf
+      await bot.handleUpdate(body, res);
+      
       res.statusCode = 200;
       res.end('OK');
     } catch (error) {
@@ -135,8 +151,8 @@ export default async function handler(req, res) {
       res.end('Something went wrong');
     }
   } else {
-    // Tampilan jika link Vercel dibuka di browser biasa
+    // Tampilan jika link Vercel dibuka di browser
     res.statusCode = 200;
-    res.end('Bot Jurnal Trading Aktif!');
+    res.end('Bot Jurnal Trading Aktif di Vercel!');
   }
 }
