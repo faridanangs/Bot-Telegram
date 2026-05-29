@@ -119,16 +119,24 @@ bot.on('text', async (ctx) => {
 // ==========================================
 // 3. FUNGSI HANDLER WAJIB UNTUK VERCEL
 // ==========================================
+// ==========================================
+// 3. FUNGSI HANDLER WAJIB UNTUK VERCEL
+// ==========================================
 export default async function handler(req, res) {
   if (req.method === 'POST') {
     try {
       await bot.handleUpdate(req.body, res);
-      res.status(200).send('OK');
+      // Menggunakan cara penulisan Node.js murni (bukan Express)
+      res.statusCode = 200;
+      res.end('OK');
     } catch (error) {
       console.error('Error handling update:', error);
-      res.status(500).send('Something went wrong');
+      res.statusCode = 500;
+      res.end('Something went wrong');
     }
   } else {
-    res.status(200).send('Bot Jurnal Trading Aktif di Vercel!');
+    // Tampilan jika link Vercel dibuka di browser biasa
+    res.statusCode = 200;
+    res.end('Bot Jurnal Trading Aktif!');
   }
 }
