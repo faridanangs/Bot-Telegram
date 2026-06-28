@@ -22,12 +22,12 @@ Kunci (keys) JSON harus persis seperti ini berdasarkan kolom spreadsheet:
 - "time_frame": (Waktu grafik, misal "1 min")
 - "alasan_trade": (Alasan entry)
 - "win_lose": (Hanya isi dengan "WIN" atau "LOSE")
-- "profit_loss": (Nominal untung/rugi)
-- "trade_note": (Catatan evaluasi trade)
+- "profit_loss": (Nominal untung/rugi, jika untungya cen gunakan koma 0,7 intinya gunakan koma jangan 0.7)
+- "trade_note": (Catatan evaluasi trade, catet saja semua bagian catatan jangan di potong)
 - "strategi": (Nama strategi)
 - "trend": (Hanya isi dengan "UP TREND" atau "DOWN TREND")
 
-Jika ada informasi yang tidak disebutkan oleh user, isi valuenya dengan string kosong "".
+Jika ada informasi yang tidak disebutkan oleh user, isi valuenya dengan string kosong dan jika ada typo perbaiki saja asalkan tidak terlalu jauh melenceng.
 `;
 
 function bersihkanJSON(teks) {
