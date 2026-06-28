@@ -6,7 +6,7 @@ import { JWT } from 'google-auth-library';
 const bot = new Telegraf(process.env.TELEGRAM_BOT_TOKEN);
 
 const ai = new OpenAI({
-  baseURL: "https://api.sambanova.ai/v1",
+  baseURL: "https://api.groq.com/openai/v1",
   apiKey: process.env.AI_API_KEY,
 });
 
@@ -41,7 +41,7 @@ bot.on('text', async (ctx) => {
     const loadingMsg = await ctx.reply("🤖 Llama 3.3 sedang memproses jurnal tradingmu...");
 
     const response = await ai.chat.completions.create({
-      model: "Meta-Llama-3.3-70B-Instruct",
+      model: "llama-3.3-70b-versatile",
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
         { role: "user", content: pesanUser }
