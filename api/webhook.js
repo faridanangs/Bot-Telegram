@@ -20,7 +20,7 @@ Kunci (keys) JSON harus persis seperti ini berdasarkan kolom spreadsheet:
 - "lot_size": (Angka ukuran lot, misal "0.01")
 - "rr": (Risk Reward, misal "1:2")
 - "time_frame": (Waktu grafik, misal "1 min")
-- "alasan_trade": (Alasan entry)
+- "alasan_trade": (Alasan entry trade, catet saja semua bagian catatan jangan di potong, tapi jika ada typo perbaiki saja asalkan tidak terlalu jauh melenceng)
 - "win_lose": (Hanya isi dengan "WIN" atau "LOSE")
 - "profit_loss": (Nominal untung/rugi, jika untungya cen gunakan koma 0,7 intinya gunakan koma jangan 0.7)
 - "trade_note": (Catatan evaluasi trade, catet saja semua bagian catatan jangan di potong)
